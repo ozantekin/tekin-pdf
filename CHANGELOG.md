@@ -5,6 +5,8 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+## [1.4.0] - 2027-01-01
+
 ### Eklendi
 - Yazı alanı kenarlarındaki tutamaçlardan genişletilip daraltılabiliyor; daralınca satırlar alt satıra geçiyor, ekranda nasıl görünüyorsa öyle kaydediliyor.
 - Yazı üstteki ✥ tutamacından sürüklenerek taşınabiliyor.
