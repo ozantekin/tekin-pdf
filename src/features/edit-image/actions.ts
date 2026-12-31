@@ -90,7 +90,7 @@ export async function arrangeSelected(where: "front" | "back"): Promise<void> {
 
 export async function deleteSelected(): Promise<void> {
   const sel = useStore.getState().selection;
-  if (!sel || sel.kind === "markup") return;
+  if (!sel || sel.kind === "markup" || (sel.kind === "text" && sel.more?.length)) return;
   try {
     if (sel.kind === "image") await engine.deleteImage(sel.page, sel.index);
     else await engine.editBlock(sel.page, sel.block, "", await engine.styleOf(sel.block.lines[0]));
@@ -119,7 +119,7 @@ export async function replaceSelected(): Promise<void> {
 
 export async function nudgeText(dx: number, dy: number): Promise<void> {
   const sel = useStore.getState().selection;
-  if (sel?.kind !== "text") return;
+  if (sel?.kind !== "text" || sel.more?.length) return;
   try {
     const st = await engine.styleOf(sel.block.lines[0]);
     const text = sel.block.lines.map((l) => l.text).join("\n");

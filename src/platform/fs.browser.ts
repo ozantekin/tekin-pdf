@@ -16,7 +16,7 @@ function pickFile(accept = "application/pdf"): Promise<OpenedFile | null> {
 
 function download(name: string, data: Uint8Array): void {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([data as BlobPart], { type: "application/pdf" }));
+  a.href = URL.createObjectURL(new Blob([data as BlobPart], { type: /\.png$/i.test(name) ? "image/png" : "application/pdf" }));
   a.download = name;
   a.click();
 }
@@ -26,6 +26,15 @@ const recovery = new Map<string, Uint8Array>();
 export const browserFs: FileSystem = {
   openDialog: () => pickFile(),
   openImageDialog: () => pickFile("image/png,image/jpeg"),
+  openImagesDialog: () =>
+    new Promise((resolve) => {
+      const inp = document.createElement("input");
+      inp.type = "file";
+      inp.accept = "image/png,image/jpeg";
+      inp.multiple = true;
+      inp.onchange = async () => resolve(await Promise.all([...(inp.files ?? [])].map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))));
+      inp.click();
+    }),
   async save(path, data) {
     download(path.split("/").pop() ?? "belge.pdf", data);
   },

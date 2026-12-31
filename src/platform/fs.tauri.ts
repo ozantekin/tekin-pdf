@@ -31,6 +31,16 @@ export const tauriFs: FileSystem = {
     return { name: baseName(p), path: p, data: await readFile(p) };
   },
 
+  async openImagesDialog() {
+    const picked = await open({ multiple: true, filters: [{ name: "Görsel", extensions: ["png", "jpg", "jpeg"] }] });
+    const out = [];
+    for (const p of picked ? [picked].flat() : []) {
+      await grant(p);
+      out.push({ name: baseName(p), path: p, data: await readFile(p) });
+    }
+    return out;
+  },
+
   /** Atomik kayıt: geçici dosyaya yaz → yerine taşı. İlk kayıtta yedek AppData/backups içine alınır. */
   async save(path, data, { backup }) {
     if (backup && (await exists(path))) {
@@ -47,7 +57,8 @@ export const tauriFs: FileSystem = {
   },
 
   async saveAsDialog(suggested, data) {
-    const p = await saveDialog({ defaultPath: suggested, filters: [{ name: "PDF", extensions: ["pdf"] }] });
+    const png = /\.png$/i.test(suggested);
+    const p = await saveDialog({ defaultPath: suggested, filters: [png ? { name: "Resim", extensions: ["png"] } : { name: "PDF", extensions: ["pdf"] }] });
     if (!p) return null;
     await grant(p);
     await writeFile(p, data);

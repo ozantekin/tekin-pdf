@@ -22,7 +22,7 @@ export function trimHistory(stack: { length: number }[], budget: number, limit: 
 
 import { exifOrientation, orientationMatrix, unsupportedImageMessage } from "./image-meta";
 import { EngineError } from "./errors";
-import { COLUMN_GAP, detectLayout, mergeFragments, mergeParagraphs, splitCells, joinRows } from "./layout";
+import { COLUMN_GAP, detectLayout, mergeFragments, mergeParagraphs, mergeWrapped, splitCells, joinRows } from "./layout";
 export { EngineError };
 
 /** Kaynak sözlüğünde henüz kullanılmayan bir ad (`ad_0` gibi alt adlar da boş olmalı). */
@@ -470,7 +470,83 @@ export class PdfEngine {
         ] as Rect,
       };
     });
-    return mergeParagraphs(blocks.flatMap(splitCells).map(joinRows)).map((b) => ({ ...b, locked: lockedReason(b.lines) }));
+    return mergeWrapped(mergeParagraphs(blocks.flatMap(splitCells).map(joinRows))).map((b) => ({ ...b, locked: lockedReason(b.lines) }));
+  }
+
+  /** Panoya kopyalanacak sayfa metni; belge sahibi kopyalamayı kapattıysa verilmez. */
+  copyPageText(pageIndex: number): string {
+    this.assertCopy();
+    return this.pageText(pageIndex).replace(/\n{3,}/g, "\n\n").trim();
+  }
+
+  /** Sayfayı PNG resim olarak verir (200 dpi). */
+  pageImage(pageIndex: number): Uint8Array {
+    this.assertCopy();
+    return this.renderPage(pageIndex, 200 / 72);
+  }
+
+  private assertCopy(): void {
+    if (!this.d().hasPermission("copy")) throw new EngineError("READONLY", "Bu belgenin sahibi içeriğin kopyalanmasına izin vermiyor.");
+  }
+
+  /** Resimlerden yeni bir PDF üretir (açık belgeye dokunmaz): her resim bir A4 sayfaya, oranı korunarak sığdırılır. */
+  imagesToPdf(images: Uint8Array[]): Uint8Array {
+    const out = new PdfEngine(this.loadFont);
+    const doc = new mupdf.PDFDocument();
+    const sizes = images.map((data) => {
+      const bad = unsupportedImageMessage(data);
+      if (bad) throw new EngineError("INVALID", bad);
+      let img: mupdf.Image;
+      try {
+        img = new mupdf.Image(data);
+      } catch {
+        throw new EngineError("INVALID", "Bu görsel okunamadı. PNG veya JPG kullanın.");
+      }
+      const swap = exifOrientation(data) >= 5;
+      const w = swap ? img.getHeight() : img.getWidth(), h = swap ? img.getWidth() : img.getHeight();
+      const [pw, ph] = w > h ? [842, 595] : [595, 842];
+      const k = Math.min(pw / w, ph / h);
+      doc.insertPage(-1, doc.addPage([0, 0, pw, ph], 0, doc.newDictionary(), ""));
+      return { w: w * k, h: h * k, pw, ph };
+    });
+    out.open(doc.saveToBuffer("").asUint8Array().slice());
+    sizes.forEach((s, i) => out.addImage(i, images[i], (s.pw - s.w) / 2, (s.ph - s.h) / 2, s.w));
+    return out.save();
+  }
+
+  /** Belgedeki tüm eşleşmeleri değiştirir (büyük/küçük harf Türkçe kurallarıyla yok sayılır). Tek geri al adımıdır. */
+  async replaceAll(query: string, replacement: string): Promise<{ count: number; skipped: number }> {
+    const q = trLower(query);
+    let count = 0, skipped = 0;
+    if (!q.trim()) return { count, skipped };
+    let mark: unknown = null;
+    for (let p = 0; p < this.pageCount(); p++) {
+      for (const block of this.getTextBlocks(p)) {
+        let hits = 0;
+        const next = block.lines.map((l) => {
+          const low = trLower(l.text);
+          let out = "", from = 0;
+          for (let at = low.indexOf(q); at >= 0; at = low.indexOf(q, from)) {
+            out += l.text.slice(from, at) + replacement;
+            from = at + q.length;
+            hits++;
+          }
+          return out + l.text.slice(from);
+        });
+        if (!hits) continue;
+        if (block.locked) {
+          skipped += hits;
+          continue;
+        }
+        const { substituted: _s, ...style } = this.styleOfBlock(block);
+        await this.editBlock(p, block, next.join("\n"), style);
+        mark ??= this.undoStack[this.undoStack.length - 1];
+        count += hits;
+      }
+    }
+    // Her blok ayrı adım eklemiştir; hepsi ilk adımda toplanır.
+    if (mark) this.undoStack.length = this.undoStack.indexOf(mark as (typeof this.undoStack)[number]) + 1;
+    return { count, skipped };
   }
 
   pageText(pageIndex: number): string {
@@ -2103,14 +2179,13 @@ export class PdfEngine {
     return out;
   }
 
-  private async writeText(pageIndex: number, x: number, baseline: number, width: number, text: string, st: TextStyle, orig?: OrigFont | null): Promise<EditResult> {
-    const doc = this.d();
-    const page = this.page(pageIndex);
+  /** Yazımda kullanılacak yazı tipi ve karakter genişlikleri (belgeninki ya da gömülü benzeri). */
+  private async fontFor(st: TextStyle, orig?: OrigFont | null) {
     let font: mupdf.Font;
     let ref: mupdf.PDFObject;
     if (orig) {
       font = orig.font;
-      ref = orig.ref ?? doc.addFont(orig.font);
+      ref = orig.ref ?? this.d().addFont(orig.font);
     } else ({ font, ref } = await this.getFont(st.fontKey, st.bold, st.italic));
     const multi = orig?.multi;
     const cidMap = orig?.cid;
@@ -2123,6 +2198,46 @@ export class PdfEngine {
       : cidMap && orig?.widthOf
         ? (ch: string) => orig.widthOf!(code(ch))
         : undefined;
+    return { font, ref, multi, code, enc };
+  }
+
+  /** Metnin PDF'e yazılacağı genişlik (pt). Düzenleyici, satırları aynı yerden bölmek için kullanır. */
+  async measureText(pageIndex: number, text: string, st: TextStyle): Promise<number> {
+    const orig = st.originalFont ? this.findOriginalFont(pageIndex, st.originalFont, text) : null;
+    const { font, enc } = await this.fontFor(orig ? st : { ...st, originalFont: undefined }, orig);
+    return this.measure(font, text.replace(/\n/g, ""), st.size, enc);
+  }
+
+  /** Tıklanan yerde yazı kutusu yoksa nedeni; boş kâğıtsa null. */
+  whyNotEditable(pageIndex: number, x: number, y: number): "form" | "annot" | "skewed" | "scan" | null {
+    const inside = (r: ArrayLike<number>) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
+    const page = this.page(pageIndex);
+    if (page.getWidgets().some((w) => inside(w.getBounds()))) return "form";
+    if (page.getAnnotations().some((a) => ["FreeText", "Stamp"].includes(a.getType()) && inside(a.getBounds()))) return "annot";
+    let skew = false, onSkew = false, plain = 0;
+    this.withText(pageIndex, "preserve-images", (st) => {
+      let images = 0;
+      st.walk({
+        beginLine: (_b, _w, dir) => { skew = isSkewed(dir[0], dir[1]); },
+        onChar: (c, _o, _f, _s, q) => {
+          if (!c.trim()) return;
+          if (!skew) plain++;
+          else {
+            const xs = [q[0], q[2], q[4], q[6]], ys = [q[1], q[3], q[5], q[7]];
+            if (inside([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)])) onSkew = true;
+          }
+        },
+        onImageBlock: (b) => { if (inside(b)) images++; },
+      });
+      if (!plain && images) plain = -1;
+    });
+    return onSkew ? "skewed" : plain === -1 ? "scan" : null;
+  }
+
+  private async writeText(pageIndex: number, x: number, baseline: number, width: number, text: string, st: TextStyle, orig?: OrigFont | null): Promise<EditResult> {
+    const doc = this.d();
+    const page = this.page(pageIndex);
+    const { font, ref, multi, code, enc } = await this.fontFor(st, orig);
     const digits = (orig?.bytes ?? 2) * 2;
     const lines = this.wrap(font, text, st.size, width, enc);
     const step = st.size * st.lineHeight;
@@ -2305,7 +2420,7 @@ export class PdfEngine {
   }
 
   /** Bir bloğun metnini değiştirir: eski metni siler (görsel/çizgi kalır), yenisini yazar. */
-  async editBlock(pageIndex: number, block: TextBlock, newText: string, style: TextStyle, offset?: { dx: number; dy: number }): Promise<EditResult> {
+  async editBlock(pageIndex: number, block: TextBlock, newText: string, style: TextStyle, offset?: { dx: number; dy: number }, box?: { x: number; width: number }): Promise<EditResult> {
     const locked = lockedReason(block.lines);
     if (locked) throw new EngineError("INVALID", locked);
     this.beforeMutation();
@@ -2325,7 +2440,11 @@ export class PdfEngine {
       // Ortalı / sağa yaslı / iki yana yaslı blokta hizalama blok kutusuna göre yapılır (ilk satırın başına göre değil).
       let x0 = style.align === "left" ? first.x : block.bbox[0];
       // Yedek yazı tipi biraz daha geniş olabilir: dar hücrelerde gereksiz satır kaydırmayı önlemek için küçük pay.
-      if (block.lines.length > 1) {
+      if (box) {
+        // Kullanıcının belirlediği kutu: ekranda nasıl bölündüyse öyle yazılır.
+        x0 = box.x;
+        width = box.width;
+      } else if (block.lines.length > 1) {
         const extra = orig ? width * 0.03 + 1.5 : width * 0.15 + 2;
         width += extra;
         if (style.align === "center") x0 -= extra / 2;

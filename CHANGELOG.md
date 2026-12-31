@@ -5,6 +5,17 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+### Eklendi
+- Yazı alanı kenarlarındaki tutamaçlardan genişletilip daraltılabiliyor; daralınca satırlar alt satıra geçiyor, ekranda nasıl görünüyorsa öyle kaydediliyor.
+- Yazı üstteki ✥ tutamacından sürüklenerek taşınabiliyor.
+- Birkaç yazı birlikte düzenlenebiliyor: Shift + tık ile seçip "birlikte düzenle" ya da düzenlerken "Alttaki satırı da ekle".
+- Bul penceresinde "Değiştir…": belgedeki her yeri tek seferde değiştirir, tek Geri Al ile eski haline döner.
+- Sayfanın yazısını kopyalama, sayfayı resim (PNG) olarak kaydetme ve resimlerden PDF yapma.
+- Düzenlenemeyen bir yere (filigran, form alanı, taranmış sayfa, not kutusu) tıklayınca nedeni yazıyor.
+
+### Düzeltildi
+- Satır aralığı geniş paragraflarda her satır ayrı kutu oluyordu; artık paragraf tek kutu.
+
 ## [1.3.0] - 2026-12-24
 
 ### Düzeltildi

@@ -11,7 +11,8 @@ Son sürüm: ![sürüm](https://img.shields.io/github/v/release/ozantekin/tekin-
 
 ## Neler yapabilir?
 
-- PDF'teki yazıları değiştirir; Türkçe harfler (ç, ğ, ı, İ, ö, ş, ü) sorunsuz çalışır.
+- PDF'teki yazıları değiştirir; Türkçe harfler (ç, ğ, ı, İ, ö, ş, ü) sorunsuz çalışır. Yazı alanı genişletilip daraltılabilir ve taşınabilir; bul–değiştir vardır.
+- Sayfanın yazısını kopyalar, sayfayı resim olarak kaydeder, resimlerden PDF yapar.
 - Belgeye yeni yazı, resim, not, çizim, vurgulama ve imza ekler.
 - Sayfaları döndürür, siler, sıralar; birden çok PDF'i birleştirir.
 - Formları doldurur; sayfa numarası, üst/alt bilgi ve filigran (yazı veya logo) ekler; dosyaya açma/sahip parolası ve izin kısıtı koyar.

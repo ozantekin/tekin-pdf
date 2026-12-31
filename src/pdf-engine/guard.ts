@@ -1,7 +1,7 @@
 import { EngineError } from "./errors";
 
 /** Ağır işlemler (büyük belgede yavaş olabilir) için süre çarpanı. */
-const HEAVY = new Set(["open", "save", "compress", "estimateCompression", "insertPagesFrom", "applyOcrText", "addImage", "replaceImage", "protect", "stampAll", "extractPages"]);
+const HEAVY = new Set(["open", "save", "compress", "estimateCompression", "insertPagesFrom", "applyOcrText", "addImage", "replaceImage", "protect", "stampAll", "extractPages", "replaceAll", "imagesToPdf", "pageImage"]);
 
 /** Zaman aşımı: 30 sn + belge MB başına 1 sn (en çok 5 dk); ağır işlemlerde 3 kat. */
 export function timeoutFor(method: string, docBytes: number, base = 30_000): number {

@@ -145,3 +145,79 @@ export function joinRows(block: TextBlock): TextBlock {
   });
   return { ...block, lines, bbox: boxOf(lines) };
 }
+
+const LIST_MARK = /^\s*(?:[-•*▪●–]|\d{1,2}[.)]|[a-zçğıöşü]\))\s/i;
+/** Satırın ilk sözcüğünün yaklaşık genişliği (satırın ortalama harf genişliğinden). */
+const firstWordWidth = (l: TextLine) => ((l.bbox[2] - l.bbox[0]) * (l.text.trim().split(/\s+/)[0].length || 1)) / Math.max(1, l.text.trim().length);
+/** Sözcüklü bir cümle satırı mı? (kod sütunu, "Ad: değer" biçimindeki form satırı değil) */
+const prose = (l: TextLine) => l.text.trim().length >= 12 && l.text.trim().split(/\s+/).length >= 2 && !/^[^:]{1,25}:(\s|$)/.test(l.text.trim());
+/** `a` satırı, `b`nin ilk sözcüğü sığmadığı için mi bitmiş? */
+const wrapped = (a: TextLine, b: TextLine, right: number) => prose(a) && !LIST_MARK.test(b.text) && !/-$/.test(a.text.trim()) && a.bbox[2] + firstWordWidth(b) + a.size * 0.25 > right - a.size * 0.5;
+
+/**
+ * Sola yaslı paragraflar: satır aralığı açıksa (ör. Word "1,5 satır") her satır ayrı kutu gelir. Art arda, aynı yazı
+ * tipinde, aynı sol kenarda, eşit adımlı ve bir sonraki sözcük sığmadığı için bölünmüş satırlar tek paragraf yapılır.
+ * Aynı hizada başka yazı olan satırlar (tablo, form, iki sütun) asla birleştirilmez.
+ */
+export function mergeWrapped(blocks: TextBlock[]): TextBlock[] {
+  const alone = (b: TextBlock) => !blocks.some((o) => o !== b && o.lines.some((l) => b.lines.some((m) => Math.abs(l.y - m.y) < m.size * 0.35)));
+  const out: TextBlock[] = [];
+  for (let i = 0; i < blocks.length; ) {
+    const group = [blocks[i]];
+    const lines = [...blocks[i].lines];
+    // Parçanın kendi satır adımı varsa o korunur: paragraf arası boşluk iki paragrafı birleştirmesin.
+    let step = lines.length > 1 ? lines[1].y - lines[0].y : 0;
+    while (i + group.length < blocks.length) {
+      const next = blocks[i + group.length], a = lines[lines.length - 1], b = next.lines[0];
+      if (!prose(a) || !sameStyle(lines[0], b)) break;
+      const d = b.y - a.y, size = a.size;
+      // İlk satır girintili olabilir: sol kenar ikinci satırdan itibaren karşılaştırılır.
+      const shift = b.bbox[0] - a.bbox[0];
+      const sameLeft = Math.abs(shift) <= size * 0.35 || (lines.length === 1 && shift < 0 && shift > -4 * size);
+      if (!sameLeft || d < size * 0.9 || d > size * 3 || (step && Math.abs(d - step) > size * 0.15)) break;
+      const right = Math.max(...lines.map((l) => l.bbox[2]), ...next.lines.map((l) => l.bbox[2]));
+      if (!wrapped(a, b, right) || (lines.length === 1 && /[.:!?]$/.test(a.text.trim())) || !alone(group[group.length - 1]) || !alone(next)) break;
+      step = step || d;
+      group.push(next);
+      lines.push(...next.lines);
+    }
+    // İki kısa satır (başlık + alt başlık gibi) paragraf sayılmaz.
+    if (group.length > 1 && lines.length === 2 && lines[0].text.trim().length < 30) group.length = 1;
+    if (group.length > 1) {
+      out.push({ ...group[0], lines, bbox: boxOf(lines) });
+    } else out.push(blocks[i]);
+    i += group.length;
+  }
+  return out;
+}
+
+/**
+ * Düzenleyicide gösterilecek metin: paragrafın sayfa genişliği yüzünden bölünmüş satırları boşlukla birleştirilir
+ * (kutu daraltılıp genişletilince yeniden akabilsin); gerçek satır sonları (liste, adres, kısa satır) korunur.
+ */
+export function softText(block: TextBlock): { text: string; soft: boolean } {
+  const L = block.lines;
+  const right = Math.max(...L.map((l) => l.bbox[2]));
+  let text = L[0].text, soft = false;
+  for (let i = 1; i < L.length; i++) {
+    const join = L[i].y - L[i - 1].y > L[i].size * 0.5 && wrapped(L[i - 1], L[i], right);
+    soft ||= join;
+    text = join ? `${text.replace(/\s+$/, "")} ${L[i].text.replace(/^\s+/, "")}` : `${text}\n${L[i].text}`;
+  }
+  return { text, soft };
+}
+
+/** Seçilen kutuları tek bir düzenleme kutusu yapar (yukarıdan aşağı, soldan sağa). */
+export function combineBlocks(blocks: TextBlock[]): TextBlock {
+  const lines = blocks.flatMap((b) => b.lines).sort((a, b) => (Math.abs(a.y - b.y) < Math.max(a.size, b.size) * 0.35 ? a.x - b.x : a.y - b.y));
+  return { id: blocks.map((b) => b.id).join("+"), lines, bbox: boxOf(lines) };
+}
+
+/** `block`un hemen altındaki (yatayda örtüşen) düzenlenebilir kutu. */
+export function blockBelow(blocks: TextBlock[], block: TextBlock): TextBlock | undefined {
+  const last = block.lines[block.lines.length - 1];
+  const ids = new Set(block.id.split("+"));
+  return blocks
+    .filter((b) => !b.locked && !ids.has(b.id) && b.lines[0].y > last.y + last.size * 0.5 && b.lines[0].y - last.y <= last.size * 3.2 && Math.min(b.bbox[2], block.bbox[2]) - Math.max(b.bbox[0], block.bbox[0]) > 0)
+    .sort((a, b) => a.lines[0].y - b.lines[0].y || a.bbox[0] - b.bbox[0])[0];
+}

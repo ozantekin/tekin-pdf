@@ -1,3 +1,4 @@
+import { copyPageText, newFromImages, replaceEverywhere, savePageAsImage } from "./features/tools/actions";
 import { useEffect, useState } from "react";
 import { ScanText, Pencil, StickyNote, Minimize2, Lock, Stamp, FormInput, FolderOpen, Highlighter, PenLine, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
 import { t } from "./i18n";
@@ -151,8 +152,8 @@ export default function App() {
       <header>
         <div className="menubar" style={hasNativeMenu() ? { display: "none" } : undefined}>
           <strong>{t("app")}</strong>{pre && <span className="betabadge" data-testid="beta-badge" title="Bu bir test sürümüdür">TEST</span>}
-          <Menu label={t("menu.file")} items={[[t("open"), K("open"), () => void openDialog()], [t("save"), K("save"), () => void saveFile()], [t("saveAs"), K("saveAs"), () => void saveFile(true)], ["Yazdır…", K("print"), () => void runCommand("print", "menu")], ["PDF'leri Birleştir…", "", () => set({ mergeDialog: true })], "-", ...recentItems(), "-", ["Ayarlar…", "", () => set({ settingsDialog: true })]]} />
-          <Menu label={t("menu.edit")} items={[[t("undo"), K("undo"), () => void undo()], [t("redo"), K("redo"), () => void redo()], "-", [t("find"), K("find"), () => set({ searchOpen: true })]]} />
+          <Menu label={t("menu.file")} items={[[t("open"), K("open"), () => void openDialog()], [t("save"), K("save"), () => void saveFile()], [t("saveAs"), K("saveAs"), () => void saveFile(true)], ["Yazdır…", K("print"), () => void runCommand("print", "menu")], ["PDF'leri Birleştir…", "", () => set({ mergeDialog: true })], ["Resimlerden PDF Yap…", "", () => void newFromImages()], ["Sayfayı Resim Olarak Kaydet…", "", () => void savePageAsImage()], "-", ...recentItems(), "-", ["Ayarlar…", "", () => set({ settingsDialog: true })]]} />
+          <Menu label={t("menu.edit")} items={[[t("undo"), K("undo"), () => void undo()], [t("redo"), K("redo"), () => void redo()], "-", [t("find") + " / Değiştir", K("find"), () => set({ searchOpen: true })], ["Bu Sayfanın Yazısını Kopyala", "", () => void copyPageText()]]} />
           <Menu label={t("menu.view")} items={[[t("zoomIn"), K("zoomIn"), () => zoomBy(1.2)], [t("zoomOut"), K("zoomOut"), () => zoomBy(1 / 1.2)], [t("fitWidth"), K("fitWidth"), () => fit("width")], [t("fitPage"), "", () => fit("page")], "-", [t("nextPage"), "PgDn", () => goto(s.currentPage + 1)], [t("prevPage"), "PgUp", () => goto(s.currentPage - 1)]]} />
           <Menu label={t("menu.help")} items={[["Güncellemeleri Denetle…", "", () => void runCommand("checkUpdate", "menu")], ["Tanıtımı Tekrar Göster", "", () => set({ tourOpen: true })], ["Tekin PDF Hakkında", "", () => set({ aboutDialog: true })], "-", [t("reportProblem"), "", () => set({ reportDialog: true })], [t("openLogs"), "", () => void runCommand("openLogs", "menu")]]} />
           <span className="title" data-testid="doc-title" title={s.path ?? s.fileName ?? ""}>{s.fileName}{s.dirty ? " •" : ""}</span>
@@ -218,14 +219,27 @@ function InfoStrip() {
 function SearchBar() {
   const { hits, hitIndex, set } = useStore();
   const [q, setQ] = useState("");
+  const [repl, setRepl] = useState("");
+  const [replacing, setReplacing] = useState(false);
+  const readOnly = useStore((st) => st.readOnly);
   const total = hits.reduce((n, h) => n + h.rects.length, 0);
   return (
+    <>
     <div className="searchbar">
       <input autoFocus placeholder={t("searchPlaceholder")} value={q} onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Enter") { if (hits.length && e.currentTarget.dataset.q === q) stepHit(e.shiftKey ? -1 : 1); else { e.currentTarget.dataset.q = q; void runSearch(q); } } if (e.key === "Escape") { set({ searchOpen: false, hits: [] }); } }} />
       <span>{hits.length ? `${hitIndex + 1}/${hits.length} sayfa · ${total} eşleşme` : ""}</span>
       <button onClick={() => stepHit(-1)}>‹</button><button onClick={() => stepHit(1)}>›</button>
+      {!readOnly && <button data-testid="replace-toggle" className={replacing ? "on" : ""} onClick={() => setReplacing(!replacing)}>Değiştir…</button>}
     </div>
+    {replacing && !readOnly && (
+      <div className="searchbar">
+        <input data-testid="replace-input" placeholder="Yerine yazılacak" value={repl} onChange={(e) => setRepl(e.target.value)} />
+        <button data-testid="replace-all" disabled={!q.trim()} onClick={() => void replaceEverywhere(q, repl)}>Tümünü değiştir</button>
+        <span>Yukarıdaki kutuya yazdığınız her yer değiştirilir.</span>
+      </div>
+    )}
+    </>
   );
 }
 

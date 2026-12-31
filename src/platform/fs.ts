@@ -8,6 +8,8 @@ export interface OpenedFile {
 export interface FileSystem {
   openDialog(): Promise<OpenedFile | null>;
   openImageDialog(): Promise<OpenedFile | null>;
+  /** Birden çok görsel seçtirir (boş liste = vazgeçildi). */
+  openImagesDialog(): Promise<OpenedFile[]>;
   save(path: string, data: Uint8Array, opts: { backup: boolean }): Promise<void>;
   saveAsDialog(suggested: string, data: Uint8Array): Promise<string | null>;
   openPath(path: string): Promise<OpenedFile>;

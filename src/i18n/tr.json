@@ -9,6 +9,11 @@
   "mode": { "view": "Görüntüle", "editText": "Metni Düzenle", "addText": "Metin Ekle", "pages": "Sayfaları Düzenle", "addImage": "Görüntü Ekle", "markup": "İşaretle", "sign": "İmza", "form": "Formu Doldur", "note": "Not", "draw": "Çiz" },
   "empty": "Bir PDF açmak için “Aç” düğmesini kullanın veya dosyayı buraya sürükleyin.",
   "scanned": "Bu sayfa taranmış bir görüntü; metni doğrudan düzenlenemez.",
+  "nothingBelow": "Bu yazının hemen altında eklenecek başka bir satır yok.",
+  "why_form": "Bu bir form alanı. İçini \"Formu Doldur\" ile yazabilirsiniz.",
+  "why_annot": "Bu, sayfaya sonradan eklenmiş bir not kutusu. \"İşaretle\" bölümünden seçip silebilirsiniz.",
+  "why_skewed": "Bu, sayfanın üzerine çapraz basılmış bir filigran; belge bozulmasın diye düzenlenemez.",
+  "why_scan": "Bu sayfa taranmış bir resim, içinde yazı yok. Önce metni tanıtın (OCR) ya da \"İşaretle → Taranmış metni değiştir\" ile üzerine yazın.",
   "overflow": "Metin kutuya sığmadı, kutu aşağı doğru büyütüldü. Alttaki içerikle çakışma olabilir.",
   "fontChanged": "Belgenin yazı tipi ({from}) bu yazı için yetmedi; benzeri olan {to} kullanıldı.",
   "tooLong": "Yazı yandaki alana taşıyor olabilir. Gerekirse sağdan boyutu küçültün ya da Geri Al'a basın.",
@@ -25,5 +30,5 @@
   "onlyFirst": "Birden fazla dosya seçildi; uygulama tek belgeyle çalıştığı için yalnızca ilki açıldı.",
   "searchPlaceholder": "Belgede ara", "noResults": "Sonuç yok",
   "page": "Sayfa", "of": "/",
-  "format": { "title": "Biçim", "font": "Yazı tipi", "size": "Boyut", "color": "Renk", "bold": "Kalın", "italic": "İtalik", "align": "Hizalama", "lineHeight": "Satır aralığı", "hint": "Değiştirmek istediğiniz yazıya tıklayın, yazın; boş yere tıklayınca ya da {commit} ile uygulanır. Yazıyı taşımak veya silmek için Shift + tık." }
+  "format": { "title": "Biçim", "font": "Yazı tipi", "size": "Boyut", "color": "Renk", "bold": "Kalın", "italic": "İtalik", "align": "Hizalama", "lineHeight": "Satır aralığı", "hint": "Değiştirmek istediğiniz yazıya tıklayın, yazın; boş yere tıklayınca ya da {commit} ile uygulanır. Birkaç yazıyı birlikte düzenlemek, taşımak veya silmek için Shift + tık." }
 }

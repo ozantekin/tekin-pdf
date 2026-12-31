@@ -3,7 +3,9 @@ import { FormPanel } from "../form/FormPanel";
 import { t } from "../../i18n";
 import { useStore } from "../../store";
 import type { Align, FontKey, TextStyle } from "../../pdf-engine/text-model";
-import { cancelEdit, commitEdit } from "./actions";
+import { cancelEdit, commitEdit, editTogether, joinBelow } from "./actions";
+import { setMode } from "../../commands";
+import { copyPageText, savePageAsImage } from "../tools/actions";
 import { DrawPanel } from "../draw/DrawPanel";
 import { MarkupPanel } from "../annotate/MarkupPanel";
 import { ImagePanel } from "../edit-image/ImagePanel";
@@ -23,7 +25,18 @@ export function FormatPanel() {
     <aside className="panel">
       {mode === "draw" ? <DrawPanel /> : mode === "note" ? <><h3>Not</h3><p className="hint">Sayfada bir yere tıklayıp notunuzu yazın. Not simgesine tıklayarak düzenler veya silersiniz. {shortcutLabel("commit")} ile kaydedin.</p></> : mode === "form" ? <FormPanel /> : mode === "markup" ? <MarkupPanel /> : selection?.kind === "image" ? <ImagePanel /> : <h3>{t("format.title")}</h3>}
       {mode === "draw" || mode === "note" || mode === "form" || mode === "markup" || selection?.kind === "image" ? null : !fileName ? null : !editing ? (
-        <p className="hint">{mode === "view" ? "Bir yazıyı değiştirmek için üzerine çift tıklayın." : t("format.hint", { commit: shortcutLabel("commit") })}</p>
+        <>
+          {selection?.kind === "text" && !!selection.more?.length && (
+            <button className="primary" data-testid="edit-together" onClick={() => void editTogether()}>Seçili {selection.more.length + 1} yazıyı birlikte düzenle</button>
+          )}
+          <p className="hint">{mode === "view" ? "Bir yazıyı değiştirmek için üzerine çift tıklayın." : t("format.hint", { commit: shortcutLabel("commit") })}</p>
+          {mode === "view" && (
+            <div className="row" style={{ flexDirection: "column" }}>
+              <button data-testid="copy-text" onClick={() => void copyPageText()}>Sayfanın yazısını kopyala</button>
+              <button data-testid="page-image" onClick={() => void savePageAsImage()}>Sayfayı resim olarak kaydet</button>
+            </div>
+          )}
+        </>
       ) : (
         <>
           <label>{t("format.font")}
@@ -62,6 +75,8 @@ export function FormatPanel() {
           <label>{t("format.lineHeight")}
             <input type="number" min={0.8} max={3} step={0.1} value={editing.style.lineHeight} onChange={(e) => up({ lineHeight: +e.target.value || 1.2 })} />
           </label>
+          <p className="hint">Yazı alanını genişletmek ya da daraltmak için kutunun kenarındaki tutamaçları sürükleyin.</p>
+          {editing.block && <button data-testid="join-below" style={{ marginBottom: 8 }} onClick={() => void joinBelow()}>Alttaki satırı da ekle</button>}
           <button className="primary" onClick={() => void commitEdit()}>Uygula ({shortcutLabel("commit")})</button>
           <div className="row" style={{ marginTop: 8 }}>
             <button onClick={cancelEdit}>Vazgeç (Esc)</button>
@@ -70,6 +85,11 @@ export function FormatPanel() {
         </>
       )}
       {notice && <p className={"notice " + notice.kind}>{notice.text}</p>}
+      {notice?.action && (
+        <button data-testid="notice-action" onClick={() => { if (notice.action === "ocr") set({ ocrDialog: true, notice: null }); else void setMode(notice.action === "form" ? "form" : "markup"); }}>
+          {notice.action === "form" ? "Formu Doldur'a geç" : notice.action === "ocr" ? "Metni tanı (OCR)" : "İşaretle'ye geç"}
+        </button>
+      )}
     </aside>
   );
 }

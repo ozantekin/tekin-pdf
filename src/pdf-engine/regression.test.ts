@@ -75,6 +75,45 @@ describe("kullanıcı belgelerinden regresyonlar", () => {
     expect(bounds[2]).toBeLessThan(b[2] + 6);
   });
 
+  it("açık satır aralıklı sola yaslı paragraf tek kutudur; form satırları birleşmez", () => {
+    const para = ["Bu sozlesme taraflar arasinda", "asagida yazili kosullarla ve karsilikli", "anlasma ile duzenlenmis olup", "imzalandigi tarihten itibaren gecerli", "sayilir. Taraflar bu kosullara uymayi", "pesinen kabul ve taahhut ederler."];
+    expect(open(pdf(para.map((l, i) => text(l, 60, 260 - i * 20, 11)).join(""))).getTextBlocks(0).map((b) => b.lines.length)).toEqual([6]);
+    const form = ["Adi Soyadi: Deneme Kisi Bir", "Baba Adi: Deneme Kisi Iki", "Adres: Ornek Mahallesi Ornek Sokak"];
+    expect(open(pdf(form.map((l, i) => text(l, 60, 260 - i * 20, 11)).join(""))).getTextBlocks(0)).toHaveLength(3);
+    // aynı hizada ikinci sütun: tablo satırları birleşmez
+    const table = para.slice(0, 3).map((l, i) => text(l, 20, 260 - i * 20, 9) + text("12,50", 300, 260 - i * 20, 9)).join("");
+    expect(open(pdf(table)).getTextBlocks(0)).toHaveLength(6);
+  });
+
+  it("belirlenen kutu genişliğinde satır kaydırılır; geri al eski hale döner", async () => {
+    const e = open(pdf(text("Bu satir kutu daraltilinca alt satira gecmelidir", 40, 200)));
+    const b = find(e, "Bu satir");
+    await e.editBlock(0, b, b.lines[0].text, e.styleOf(b.lines[0]), undefined, { x: 40, width: 100 });
+    const after = e.getTextBlocks(0).flatMap((x) => x.lines);
+    expect(after.length).toBeGreaterThan(2);
+    for (const l of after) expect(l.bbox[2]).toBeLessThanOrEqual(141);
+    e.undo();
+    expect(texts(e)).toEqual(["Bu satir kutu daraltilinca alt satira gecmelidir"]);
+  });
+
+  it("tümünü değiştir: Türkçe harf duyarlılığı, kendini içeren metin ve tek geri al", async () => {
+    const e = open(pdf(text("Ada Ada burada", 40, 250) + text("Baska satir ada", 40, 100)));
+    expect(await e.replaceAll("ada", "Adana")).toEqual({ count: 4, skipped: 0 }); // "burada" içindeki de sayılır (arama ile aynı kural)
+    expect(e.pageText(0)).toContain("Adana Adana burAdana");
+    expect(e.pageText(0)).toContain("Baska satir Adana");
+    e.undo();
+    expect(texts(e)).toEqual(["Ada Ada burada", "Baska satir ada"]);
+    expect(e.canUndo()).toBe(false);
+  });
+
+  it("düzenlenemeyen yerin nedeni bildirilir", () => {
+    const e = open(pdf(text("Hucre metni", 60, 250) + WATERMARK));
+    expect(e.whyNotEditable(0, 5, 5)).toBeNull();
+    const found = (new mupdf.PDFDocument(pdf(WATERMARK)).loadPage(0) as unknown as { search: (s: string) => number[][][] }).search("FILIGRAN");
+    const q = found[0][0];
+    expect(e.whyNotEditable(0, (q[0] + q[6]) / 2, (q[1] + q[7]) / 2)).toBe("skewed");
+  });
+
   it("aynı görsel satırdaki parçalar tek satır sayılır", () => {
     // Üretici parçaları soldan sağa çizmeyebilir: sağdaki önce gelir, ardından alt satır.
     const e = open(pdf(text("alan", 92, 150) + text("Toplam", 50, 150) + text("ikinci satir", 50, 136)));

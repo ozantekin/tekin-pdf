@@ -85,3 +85,21 @@ Koşum sırası notu: bu plan, filigran hatasının incelemesi başladıktan son
 | K4 | Yazarken kutu satırı bölüyordu | Kutu yazıyla genişler, imleç sonda açılır |
 | K5 | Taşan yazı fark edilmiyordu | Uyarı; kutuda "Vazgeç" ve "Bu yazıyı sil" |
 | K6 | Yazı tipi listede yanlış görünüyordu | "Belgenin yazı tipi" seçeneği ve anlaşılır bildirim |
+
+## 1.4.0 eklemeleri (müşteri geri bildirimi)
+
+Kanıt: `U` = `tests/e2e/kutu.spec.ts` (Chromium + WebKit, gerçek fare sürükleme), `T` = `src/pdf-engine/regression.test.ts`.
+
+| ID | Özellik | Adımlar | Beklenen | Durum | Kanıt |
+|---|---|---|---|---|---|
+| B1 | Kutuyu daralt/genişlet (var olan yazı) | Tutamacı sürükle, uygula, kaydet | Ekrandaki satır sayısı PDF'tekiyle aynı; geri al/yinele | Geçti | U, T |
+| B2 | Kutuyu daralt (yeni yazı) | Metin Ekle, sürükle | Aynı | Geçti | U |
+| B3 | Açık aralıklı paragraf tek kutu; form/tablo satırı birleşmez | Tıkla | Doğru kutular | Geçti | U, T |
+| B4 | Birlikte düzenleme, alttaki satırı ekleme | Shift + tık; düğme | Tek kutu | Geçti | U |
+| B5 | Yazıyı taşıma | ✥ sürükle | Yeni yerde | Geçti | U |
+| B6 | Neden düzenlenemiyor | Filigrana tıkla | Açıklama | Geçti (filigran U,T; form, tarama, not kutusu mesajları denenmedi) | U, T |
+| B7 | Bul ve tümünü değiştir | Değiştir, geri al | Tek adım | Geçti | U, T |
+| B8 | Yazı kopyala / sayfayı resim kaydet | Düğmeler | Pano, PNG | Geçti (panonun içeriği yalnızca Chromium'da okundu) | U |
+| B9 | Resimlerden PDF | İki resim seç | 2 sayfa, doğru yön | Geçti | U |
+| B10 | Müşteri belgelerinde birleşen kutular | Çok satırlı 565 kutuyu yeniden yaz | Kutu dışında bozulma yok | Geçti (0 bozulma, 0 taşma) | yerel tarama |
+| B11 | Windows/Mac masaüstü uygulaması | Gerçek dosyaya kayıt, yeni iletişim pencereleri | — | **Yapılmadı** | — |

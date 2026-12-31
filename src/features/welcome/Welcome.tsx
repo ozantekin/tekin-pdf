@@ -1,6 +1,7 @@
 import { FilePlus2, FolderOpen } from "lucide-react";
 import { useState } from "react";
 import { openDialog, openRecent } from "../../file-ops";
+import { newFromImages } from "../tools/actions";
 import { loadRecent } from "../../platform/fs";
 import { baseName } from "../../platform/platform";
 import { useStore } from "../../store";
@@ -23,6 +24,7 @@ export function Welcome() {
       <FilePlus2 size={48} />
       <h2>Tekin PDF</h2>
       <button className="primary big" data-testid="welcome-open" onClick={() => void openDialog()}><FolderOpen size={18} /> PDF Aç</button>
+      <button data-testid="welcome-images" onClick={() => void newFromImages()}>Resimlerden PDF yap</button>
       <p>{t("empty")}</p>
       {notice && <p className={"notice " + notice.kind} role={notice.kind === "error" ? "alert" : "status"}>{notice.text}</p>}
       {recent.length > 0 && (

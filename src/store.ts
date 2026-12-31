@@ -5,7 +5,7 @@ import type { MarkupType, RGB, Rect, SearchHit, TextBlock, TextStyle } from "./p
 export type AnnotTool = "text" | "Square" | "Circle" | "Line" | "Arrow" | "FreeText" | "scan" | "select";
 export type Mode = "view" | "edit-text" | "add-text" | "pages" | "markup" | "place-signature" | "form" | "note" | "draw";
 
-export type Selection = { kind: "markup"; page: number; index: number } | { kind: "image"; page: number; index: number; bbox: Rect } | { kind: "text"; page: number; block: TextBlock } | null;
+export type Selection = { kind: "markup"; page: number; index: number } | { kind: "image"; page: number; index: number; bbox: Rect } | { kind: "text"; page: number; block: TextBlock; more?: TextBlock[] } | null;
 
 export interface EditingState {
   page: number;
@@ -14,6 +14,14 @@ export interface EditingState {
   text: string;
   style: TextStyle;
   originalFont?: string;
+  /** Düzenleyici açıldığındaki metin (değişmediyse sayfa yeniden yazılmaz). */
+  initial?: string;
+  /** Doluysa yazı bu genişlikte alt satıra geçer (pt, sayfa uzayı). */
+  box?: { x: number; width: number };
+  /** Yazı sürüklenerek ne kadar taşındı (pt). */
+  move?: { dx: number; dy: number };
+  /** Kullanıcı kutunun genişliğini değiştirdi. */
+  resized?: boolean;
 }
 
 interface State {
@@ -60,7 +68,7 @@ interface State {
   signDate: boolean;
   formTool: "fill" | "check" | "cross";
   formInfo: import("./pdf-engine/text-model").FormInfo | null;
-  notice: { text: string; kind: "info" | "warn" | "error" } | null;
+  notice: { text: string; kind: "info" | "warn" | "error"; action?: "form" | "ocr" | "markup" } | null;
   dirty: boolean;
   styleTouched: boolean;
   canUndo: boolean;

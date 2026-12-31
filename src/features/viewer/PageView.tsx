@@ -9,7 +9,7 @@ import { NoteLayer } from "../notes/NoteLayer";
 import { FormLayer } from "../form/FormLayer";
 import { MarkupLayer } from "../annotate/MarkupLayer";
 import { placeSignature } from "../signature/actions";
-import { commitEdit, startEdit } from "../edit-text/actions";
+import { commitEdit, explainAt, startEdit } from "../edit-text/actions";
 import { setMode } from "../../commands";
 
 const GAP = 12;
@@ -95,6 +95,12 @@ export function PageView({ index, width, height }: { index: number; width: numbe
           await startEdit(index, hit);
         });
       }}
+      onClickCapture={(e) => {
+        // Yazı kutusu olmayan bir yere tıklandıysa (filigran, form alanı, taranmış sayfa…) nedeni söylenir.
+        if (mode !== "edit-text" || editing || (e.target as HTMLElement).closest(".block, .editor, .thandle")) return;
+        const r = ref.current!.getBoundingClientRect();
+        void explainAt(index, (e.clientX - r.left) / zoom, (e.clientY - r.top) / zoom);
+      }}
       onClick={(e) => {
         if (mode === "edit-text") {
           set({ selection: null });
@@ -117,18 +123,23 @@ export function PageView({ index, width, height }: { index: number; width: numbe
       {mode === "edit-text" &&
         blocks.map((b) => {
           if (editing?.block?.id === b.id) return null;
-          const isSel = selection?.kind === "text" && selection.block.id === b.id;
+          const isSel = selection?.kind === "text" && selection.page === index && [selection.block, ...(selection.more ?? [])].some((x) => x.id === b.id);
           return (
             <div
               key={b.id}
               data-testid="block"
               className={"block" + (isSel ? " sel" : "") + (b.locked ? " locked" : "")}
-              title={b.locked ?? "Düzenlemek için tıklayın (taşımak veya silmek için Shift + tık)"}
+              title={b.locked ?? "Düzenlemek için tıklayın (seçmek, taşımak veya silmek için Shift + tık)"}
               style={{ zIndex: layer.get(b.id), left: b.bbox[0] * zoom - 2, top: b.bbox[1] * zoom - 2, width: (b.bbox[2] - b.bbox[0]) * zoom + 4, height: (b.bbox[3] - b.bbox[1]) * zoom + 4 }}
               onClick={(e) => {
                 e.stopPropagation();
                 if (e.shiftKey) {
-                  set({ selection: { kind: "text", page: index, block: b } });
+                  // İkinci bir Shift + tık seçime ekler/çıkarır: seçilenler birlikte düzenlenebilir.
+                  const s = selection?.kind === "text" && selection.page === index && !b.locked ? selection : null;
+                  if (!s) return set({ selection: { kind: "text", page: index, block: b } });
+                  const all = [s.block, ...(s.more ?? [])];
+                  const [first, ...more] = all.some((x) => x.id === b.id) ? all.filter((x) => x.id !== b.id) : [...all, b];
+                  set({ selection: first ? { kind: "text", page: index, block: first, more } : null });
                   return;
                 }
                 set({ selection: null });

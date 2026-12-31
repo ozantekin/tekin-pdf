@@ -44,6 +44,9 @@ header { background: #fff; border-bottom: 1px solid #d5d7db; }
 .notice { padding: 8px; border-radius: 4px; background: #eef3ff; } .notice.warn { background: #fff4d6; } .notice.error { background: #fde4e4; }
 .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #777; }
 
+.thandle { position: absolute; width: 10px; height: 10px; background: #fff; border: 2px solid #1a73e8; border-radius: 2px; transform: translate(-50%, -50%); cursor: ew-resize; touch-action: none; z-index: 10001; }
+.thandle.w, .thandle.e { width: 8px; height: 14px; }
+.thandle.move { width: 24px; height: 16px; cursor: move; font: 12px/12px sans-serif; color: #1a73e8; text-align: center; }
 .block.sel { outline: 2px solid #1a73e8; background: #1a73e822; }
 .imgbox, .imgbox * { user-select: none; -webkit-user-drag: none; }
 .imgbox { position: absolute; outline: 1px dashed #2e9d5b; cursor: move; touch-action: none; }
