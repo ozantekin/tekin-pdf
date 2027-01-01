@@ -5,6 +5,8 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+## [1.5.0] - 2027-01-01
+
 ### Eklendi
 - **Karart / Kırp** aracı: bir alanı kalıcı olarak karartma ya da beyazla kapatma (altındaki yazı ve resim dosyadan silinir), sayfayı kırpma, bağlantı ekleme ve silme.
 - Görüntülerken yazıyı fareyle seçip kopyalama.
