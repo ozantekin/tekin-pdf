@@ -103,3 +103,19 @@ Kanıt: `U` = `tests/e2e/kutu.spec.ts` (Chromium + WebKit, gerçek fare sürükl
 | B9 | Resimlerden PDF | İki resim seç | 2 sayfa, doğru yön | Geçti | U |
 | B10 | Müşteri belgelerinde birleşen kutular | Çok satırlı 565 kutuyu yeniden yaz | Kutu dışında bozulma yok | Geçti (0 bozulma, 0 taşma) | yerel tarama |
 | B11 | Windows/Mac masaüstü uygulaması | Gerçek dosyaya kayıt, yeni iletişim pencereleri | — | **Yapılmadı** | — |
+
+## 1.5.0 eklemeleri (özellik listesinin kalanı)
+
+Kanıt: `U` = `tests/e2e/araclar.spec.ts` (Chromium + WebKit), `T` = `src/pdf-engine/tools.test.ts`.
+
+| ID | Özellik | Beklenen | Durum | Kanıt |
+|---|---|---|---|---|
+| C1 | Karartma / beyazla kapatma | Yazı dosyanın hiçbir akışında kalmaz; not ve bağlantı da gider; geri al | Geçti | U, T; döndürülmüş sayfa ve P1–P7 yerel tarama |
+| C2 | Kırpma (tek/tüm sayfalar) | Görünen alan küçülür; geri al | Geçti | U, T; döndürülmüş sayfa yerel tarama |
+| C3 | Bağlantı ekle/sil | Web, e-posta, sayfa; `javascript:`/`file:` reddedilir | Geçti | U, T |
+| C4 | Fareyle yazı seçme ve kopyalama | Seçilen yazı panoda | Geçti (pano içeriği yalnızca Chromium'da okundu) | U, T |
+| C5 | Hizalama / eşit aralık | Tek geri al adımı | Geçti (sola hizalama denendi; diğer beş yön aynı hesap, denenmedi) | U, T |
+| C6 | Kutu bölme, taşanı aktarma | Sözcük kaybolmaz; geri al | Geçti | U, T |
+| C7 | Word / Excel | Geçerli paket; Türkçe ve baştaki sıfır korunur | Geçti (P1–P2 `.docx` macOS `textutil` ile okundu; **Microsoft Word/Excel'de açılmadı**) | U, T |
+| C8 | İki PDF karşılaştırma | Değişen sözcük, eklenen sayfa, görünüm farkı | Geçti | U, T; P1–P7 kendisiyle 0 fark |
+| C9 | Windows/Mac masaüstü uygulaması | Yeni kaydetme pencereleri, pano | **Yapılmadı** | — |

@@ -16,7 +16,7 @@ function pickFile(accept = "application/pdf"): Promise<OpenedFile | null> {
 
 function download(name: string, data: Uint8Array): void {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([data as BlobPart], { type: /\.png$/i.test(name) ? "image/png" : "application/pdf" }));
+  a.href = URL.createObjectURL(new Blob([data as BlobPart], { type: /\.png$/i.test(name) ? "image/png" : /\.(docx|xlsx)$/i.test(name) ? "application/octet-stream" : "application/pdf" }));
   a.download = name;
   a.click();
 }

@@ -5,6 +5,17 @@ Sıddık PDF'i kullananlar için yazılmıştır: ne değişti, sade dille.
 
 ## [Yayınlanmamış]
 
+### Eklendi
+- **Karart / Kırp** aracı: bir alanı kalıcı olarak karartma ya da beyazla kapatma (altındaki yazı ve resim dosyadan silinir), sayfayı kırpma, bağlantı ekleme ve silme.
+- Görüntülerken yazıyı fareyle seçip kopyalama.
+- Seçili yazı kutularını hizalama ve eşit aralıkla dağıtma.
+- Bir kutuyu imleçten ikiye bölme; taşan yazıyı başka bir kutuya ya da sayfaya aktarma.
+- Word (.docx) ve Excel (.xlsx) olarak kaydetme. Yazı ve tablo düzeni aktarılır; resimler ve çizgiler aktarılmaz.
+- İki PDF'i karşılaştırma: farkların listesi ve iki sayfa yan yana.
+
+### Düzeltildi
+- Yan yana farklı yazı tipindeki iki parça arasında boşluk kaybolabiliyordu ("2027Üretim"); o satır düzenlenince boşluk dosyadan da gidiyordu.
+
 ## [1.4.0] - 2027-01-01
 
 ### Eklendi

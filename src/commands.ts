@@ -28,7 +28,7 @@ export const zoomBy = (f: number): void => {
 export async function setMode(mode: Mode): Promise<void> {
   const { set } = useStore.getState();
   await commitEdit();
-  set({ mode, notice: null, selection: null });
+  set({ mode, notice: null, selection: null, region: null, textSel: null, flow: null });
   if (mode !== "view") {
     const info = await engine.pageInfo(useStore.getState().currentPage);
     if (!info.hasText && mode === "edit-text") set({ notice: { kind: "warn", text: t("scanned") } });

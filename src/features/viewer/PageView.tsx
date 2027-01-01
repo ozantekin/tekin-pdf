@@ -11,6 +11,9 @@ import { MarkupLayer } from "../annotate/MarkupLayer";
 import { placeSignature } from "../signature/actions";
 import { commitEdit, explainAt, startEdit } from "../edit-text/actions";
 import { setMode } from "../../commands";
+import { RegionLayer } from "../region/Region";
+import { SelectLayer } from "../select/SelectLayer";
+import { flowInto } from "../tools/actions";
 
 const GAP = 12;
 const boxArea = (r: [number, number, number, number]) => (r[2] - r[0]) * (r[3] - r[1]);
@@ -143,12 +146,15 @@ export function PageView({ index, width, height }: { index: number; width: numbe
                   return;
                 }
                 set({ selection: null });
+                if (useStore.getState().flow) return void flowInto(index, b);
                 void startEdit(index, b);
               }}
             />
           );
         })}
       {mode === "edit-text" && images.map((im) => <ImageBox key={im.id} img={im} page={index} z={layer.get("i" + im.id)} />)}
+      {mode === "view" && visible && <SelectLayer page={index} />}
+      {mode === "region" && visible && <RegionLayer page={index} />}
       {mode === "draw" && <DrawLayer page={index} />}
       {mode === "note" && <NoteLayer page={index} />}
       {mode === "form" && <FormLayer page={index} />}

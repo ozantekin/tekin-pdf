@@ -1,9 +1,10 @@
 import type { UpdateUi } from "./updater";
 import { create } from "zustand";
-import type { MarkupType, RGB, Rect, SearchHit, TextBlock, TextStyle } from "./pdf-engine/text-model";
+import type { DocChange, MarkupType, RGB, Rect, SearchHit, TextBlock, TextStyle } from "./pdf-engine/text-model";
 
 export type AnnotTool = "text" | "Square" | "Circle" | "Line" | "Arrow" | "FreeText" | "scan" | "select";
-export type Mode = "view" | "edit-text" | "add-text" | "pages" | "markup" | "place-signature" | "form" | "note" | "draw";
+export type Mode = "view" | "edit-text" | "add-text" | "pages" | "markup" | "place-signature" | "form" | "note" | "draw" | "region";
+export type RegionTool = "black" | "white" | "crop" | "link";
 
 export type Selection = { kind: "markup"; page: number; index: number } | { kind: "image"; page: number; index: number; bbox: Rect } | { kind: "text"; page: number; block: TextBlock; more?: TextBlock[] } | null;
 
@@ -71,6 +72,12 @@ interface State {
   notice: { text: string; kind: "info" | "warn" | "error"; action?: "form" | "ocr" | "markup" } | null;
   dirty: boolean;
   styleTouched: boolean;
+  regionTool: RegionTool;
+  region: { page: number; rect: Rect } | null;
+  textSel: { page: number; rects: Rect[]; text: string } | null;
+  /** Taşan yazısı başka kutuya aktarılacak kutu (hedef tıklaması bekleniyor). */
+  flow: EditingState | null;
+  compare: { changes: DocChange[]; pagesA: number; pagesB: number; otherName: string } | null;
   canUndo: boolean;
   canRedo: boolean;
   hits: SearchHit[];
@@ -127,6 +134,11 @@ export const useStore = create<State>((set) => ({
   notice: null,
   dirty: false,
   styleTouched: false,
+  regionTool: "black",
+  region: null,
+  textSel: null,
+  flow: null,
+  compare: null,
   canUndo: false,
   canRedo: false,
   hits: [],

@@ -48,8 +48,9 @@ export function mergeFragments(lines: TextLine[]): TextLine[] {
   for (const l of lines) {
     const prev = out[out.length - 1];
     if (prev && sameStyle(prev, l) && Math.abs(prev.y - l.y) < 0.6 && l.bbox[0] >= prev.bbox[2] - 1 && l.bbox[0] - prev.bbox[2] <= prev.size * COLUMN_GAP) {
-      const gap = l.bbox[0] - prev.bbox[2];
-      prev.text = prev.text.replace(/\s+$/, "") + (gap > prev.size * 0.15 ? " " : "") + l.text.replace(/^\s+/, "");
+      // Parçanın başındaki boşluk okunurken atlanır ama kutusunda kalır: aralık ilk GÖRÜNEN harften ölçülür.
+      const spaced = l.x - prev.bbox[2] > prev.size * 0.15;
+      prev.text = prev.text.replace(/\s+$/, "") + (spaced ? " " : "") + l.text.replace(/^\s+/, "");
       prev.bbox = unionBox(prev.bbox, l.bbox);
     } else out.push({ ...l, bbox: [...l.bbox] as Rect });
   }

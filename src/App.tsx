@@ -1,6 +1,7 @@
-import { copyPageText, newFromImages, replaceEverywhere, savePageAsImage } from "./features/tools/actions";
+import { compareWithFile, copyPageText, exportOffice, newFromImages, replaceEverywhere, savePageAsImage } from "./features/tools/actions";
+import { CompareDialog } from "./features/compare/CompareDialog";
 import { useEffect, useState } from "react";
-import { ScanText, Pencil, StickyNote, Minimize2, Lock, Stamp, FormInput, FolderOpen, Highlighter, PenLine, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput } from "lucide-react";
+import { ScanText, Pencil, StickyNote, Minimize2, Lock, Stamp, FormInput, FolderOpen, Highlighter, PenLine, Image as ImageIcon, LayoutGrid, Redo2, Save, Search, Type, Undo2, ZoomIn, ZoomOut, Eye, TextCursorInput, Scissors } from "lucide-react";
 import { t } from "./i18n";
 import { useStore, type Mode } from "./store";
 import { Viewer } from "./features/viewer/Viewer";
@@ -100,6 +101,7 @@ export default function App() {
       const tag = (e.target as HTMLElement | null)?.tagName;
       const typing = tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT";
       const st = useStore.getState();
+      if (e.key === "Escape" && st.flow) { set({ flow: null, notice: null }); return; }
       if (e.key === "Escape" && st.mode === "place-signature") { set({ mode: "view", pendingSignature: null, notice: null }); return; }
       if (!typing && st.selection?.kind === "markup" && st.mode === "markup" && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); void deleteMarkup(); return; }
       if (!typing && st.selection && st.selection.kind !== "markup" && !st.editing && st.mode === "edit-text") {
@@ -144,6 +146,7 @@ export default function App() {
       <ReportDialog />
       <Tour />
       <MergeDialog />
+      <CompareDialog />
       <PrintDialog />
       <AboutDialog />
       <SettingsDialog />
@@ -152,7 +155,7 @@ export default function App() {
       <header>
         <div className="menubar" style={hasNativeMenu() ? { display: "none" } : undefined}>
           <strong>{t("app")}</strong>{pre && <span className="betabadge" data-testid="beta-badge" title="Bu bir test sürümüdür">TEST</span>}
-          <Menu label={t("menu.file")} items={[[t("open"), K("open"), () => void openDialog()], [t("save"), K("save"), () => void saveFile()], [t("saveAs"), K("saveAs"), () => void saveFile(true)], ["Yazdır…", K("print"), () => void runCommand("print", "menu")], ["PDF'leri Birleştir…", "", () => set({ mergeDialog: true })], ["Resimlerden PDF Yap…", "", () => void newFromImages()], ["Sayfayı Resim Olarak Kaydet…", "", () => void savePageAsImage()], "-", ...recentItems(), "-", ["Ayarlar…", "", () => set({ settingsDialog: true })]]} />
+          <Menu label={t("menu.file")} items={[[t("open"), K("open"), () => void openDialog()], [t("save"), K("save"), () => void saveFile()], [t("saveAs"), K("saveAs"), () => void saveFile(true)], ["Yazdır…", K("print"), () => void runCommand("print", "menu")], ["PDF'leri Birleştir…", "", () => set({ mergeDialog: true })], ["Resimlerden PDF Yap…", "", () => void newFromImages()], ["Sayfayı Resim Olarak Kaydet…", "", () => void savePageAsImage()], ["Word Olarak Kaydet…", "", () => void exportOffice("docx")], ["Excel Olarak Kaydet…", "", () => void exportOffice("xlsx")], ["Başka Bir PDF ile Karşılaştır…", "", () => void compareWithFile()], "-", ...recentItems(), "-", ["Ayarlar…", "", () => set({ settingsDialog: true })]]} />
           <Menu label={t("menu.edit")} items={[[t("undo"), K("undo"), () => void undo()], [t("redo"), K("redo"), () => void redo()], "-", [t("find") + " / Değiştir", K("find"), () => set({ searchOpen: true })], ["Bu Sayfanın Yazısını Kopyala", "", () => void copyPageText()]]} />
           <Menu label={t("menu.view")} items={[[t("zoomIn"), K("zoomIn"), () => zoomBy(1.2)], [t("zoomOut"), K("zoomOut"), () => zoomBy(1 / 1.2)], [t("fitWidth"), K("fitWidth"), () => fit("width")], [t("fitPage"), "", () => fit("page")], "-", [t("nextPage"), "PgDn", () => goto(s.currentPage + 1)], [t("prevPage"), "PgUp", () => goto(s.currentPage - 1)]]} />
           <Menu label={t("menu.help")} items={[["Güncellemeleri Denetle…", "", () => void runCommand("checkUpdate", "menu")], ["Tanıtımı Tekrar Göster", "", () => set({ tourOpen: true })], ["Tekin PDF Hakkında", "", () => set({ aboutDialog: true })], "-", [t("reportProblem"), "", () => set({ reportDialog: true })], [t("openLogs"), "", () => void runCommand("openLogs", "menu")]]} />
@@ -178,6 +181,7 @@ export default function App() {
           <button onClick={() => set({ protectDialog: true })} disabled={!s.fileName} data-testid="protectbtn"><Lock size={16} />Parola{s.protectedDoc ? " ✓" : ""}</button>
           <button onClick={() => set({ compressDialog: true })} disabled={!s.fileName || s.readOnly} data-testid="compressbtn"><Minimize2 size={16} />Sıkıştır</button>
           <button onClick={() => set({ ocrDialog: true })} disabled={!s.fileName || s.readOnly} data-testid="ocrbtn"><ScanText size={16} />OCR</button>
+          <ModeBtn m="region" icon={<Scissors size={16} />} label="Karart / Kırp" />
           <ModeBtn m="pages" icon={<LayoutGrid size={16} />} label={t("mode.pages")} />
           <span className="sep" />
           <button onClick={() => zoomBy(1 / 1.2)} title={t("zoomOut")}><ZoomOut size={16} /></button>

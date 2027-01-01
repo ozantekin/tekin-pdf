@@ -5,7 +5,8 @@ import { useStore } from "../../store";
 import type { Align, FontKey, TextStyle } from "../../pdf-engine/text-model";
 import { cancelEdit, commitEdit, editTogether, joinBelow } from "./actions";
 import { setMode } from "../../commands";
-import { copyPageText, savePageAsImage } from "../tools/actions";
+import { alignSelection, compareWithFile, copyPageText, copySelection, exportOffice, newFromImages, savePageAsImage, splitAtCursor, startFlow, type AlignKind } from "../tools/actions";
+import { RegionPanel } from "../region/Region";
 import { DrawPanel } from "../draw/DrawPanel";
 import { MarkupPanel } from "../annotate/MarkupPanel";
 import { ImagePanel } from "../edit-image/ImagePanel";
@@ -14,7 +15,7 @@ const hex = (c: number[]) => "#" + c.map((v) => Math.round(v * 255).toString(16)
 const unhex = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
 
 export function FormatPanel() {
-  const { editing, notice, set, selection, mode, fileName } = useStore();
+  const { editing, notice, set, selection, mode, fileName, textSel, flow } = useStore();
   const up = (p: Partial<TextStyle>) => {
     if (!editing) return;
     // Font/kalın/italik elle değişirse orijinal font artık kullanılmaz.
@@ -23,17 +24,30 @@ export function FormatPanel() {
   };
   return (
     <aside className="panel">
-      {mode === "draw" ? <DrawPanel /> : mode === "note" ? <><h3>Not</h3><p className="hint">Sayfada bir yere tıklayıp notunuzu yazın. Not simgesine tıklayarak düzenler veya silersiniz. {shortcutLabel("commit")} ile kaydedin.</p></> : mode === "form" ? <FormPanel /> : mode === "markup" ? <MarkupPanel /> : selection?.kind === "image" ? <ImagePanel /> : <h3>{t("format.title")}</h3>}
-      {mode === "draw" || mode === "note" || mode === "form" || mode === "markup" || selection?.kind === "image" ? null : !fileName ? null : !editing ? (
+      {mode === "region" ? <RegionPanel /> : mode === "draw" ? <DrawPanel /> : mode === "note" ? <><h3>Not</h3><p className="hint">Sayfada bir yere tıklayıp notunuzu yazın. Not simgesine tıklayarak düzenler veya silersiniz. {shortcutLabel("commit")} ile kaydedin.</p></> : mode === "form" ? <FormPanel /> : mode === "markup" ? <MarkupPanel /> : selection?.kind === "image" ? <ImagePanel /> : <h3>{t("format.title")}</h3>}
+      {mode === "region" || mode === "draw" || mode === "note" || mode === "form" || mode === "markup" || selection?.kind === "image" ? null : !fileName ? null : !editing ? (
         <>
           {selection?.kind === "text" && !!selection.more?.length && (
             <button className="primary" data-testid="edit-together" onClick={() => void editTogether()}>Seçili {selection.more.length + 1} yazıyı birlikte düzenle</button>
           )}
-          <p className="hint">{mode === "view" ? "Bir yazıyı değiştirmek için üzerine çift tıklayın." : t("format.hint", { commit: shortcutLabel("commit") })}</p>
+          {selection?.kind === "text" && !!selection.more?.length && (
+            <div className="aligns">
+              {([["left", "Sola hizala"], ["right", "Sağa hizala"], ["top", "Üste hizala"], ["bottom", "Alta hizala"], ["spreadX", "Yatay eşit aralık"], ["spreadY", "Dikey eşit aralık"]] as [AlignKind, string][]).map(([k, label]) => (
+                <button key={k} data-testid={`align-${k}`} disabled={k.startsWith("spread") && selection.more!.length < 2} onClick={() => void alignSelection(k)}>{label}</button>
+              ))}
+            </div>
+          )}
+          {flow && <button data-testid="flow-cancel" onClick={() => set({ flow: null, notice: null })}>Aktarmaktan vazgeç</button>}
+          <p className="hint">{mode === "view" ? "Bir yazıyı değiştirmek için üzerine çift tıklayın. Kopyalamak için fareyle sürükleyerek seçin." : t("format.hint", { commit: shortcutLabel("commit") })}</p>
           {mode === "view" && (
             <div className="row" style={{ flexDirection: "column" }}>
+              {textSel && <button className="primary" data-testid="copy-selection" onClick={() => void copySelection()}>Seçili yazıyı kopyala</button>}
               <button data-testid="copy-text" onClick={() => void copyPageText()}>Sayfanın yazısını kopyala</button>
               <button data-testid="page-image" onClick={() => void savePageAsImage()}>Sayfayı resim olarak kaydet</button>
+              <button data-testid="export-docx" onClick={() => void exportOffice("docx")}>Word olarak kaydet</button>
+              <button data-testid="export-xlsx" onClick={() => void exportOffice("xlsx")}>Excel olarak kaydet</button>
+              <button data-testid="compare" onClick={() => void compareWithFile()}>Başka bir PDF ile karşılaştır</button>
+              <button onClick={() => void newFromImages()}>Resimlerden PDF yap</button>
             </div>
           )}
         </>
@@ -77,6 +91,12 @@ export function FormatPanel() {
           </label>
           <p className="hint">Yazı alanını genişletmek ya da daraltmak için kutunun kenarındaki tutamaçları sürükleyin.</p>
           {editing.block && <button data-testid="join-below" style={{ marginBottom: 8 }} onClick={() => void joinBelow()}>Alttaki satırı da ekle</button>}
+          {editing.block && (
+            <div className="row" style={{ flexDirection: "column", marginBottom: 8 }}>
+              <button data-testid="split" onClick={() => void splitAtCursor()}>Kutuyu imleçten böl</button>
+              <button data-testid="flow" onClick={startFlow}>Taşan yazıyı başka kutuya aktar</button>
+            </div>
+          )}
           <button className="primary" onClick={() => void commitEdit()}>Uygula ({shortcutLabel("commit")})</button>
           <div className="row" style={{ marginTop: 8 }}>
             <button onClick={cancelEdit}>Vazgeç (Esc)</button>

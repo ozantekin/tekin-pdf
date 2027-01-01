@@ -57,8 +57,9 @@ export const tauriFs: FileSystem = {
   },
 
   async saveAsDialog(suggested, data) {
-    const png = /\.png$/i.test(suggested);
-    const p = await saveDialog({ defaultPath: suggested, filters: [png ? { name: "Resim", extensions: ["png"] } : { name: "PDF", extensions: ["pdf"] }] });
+    const ext = /\.(png|docx|xlsx)$/i.exec(suggested)?.[1].toLowerCase() ?? "pdf";
+    const name = { png: "Resim", docx: "Word belgesi", xlsx: "Excel çalışma kitabı", pdf: "PDF" }[ext as "pdf"];
+    const p = await saveDialog({ defaultPath: suggested, filters: [{ name, extensions: [ext] }] });
     if (!p) return null;
     await grant(p);
     await writeFile(p, data);

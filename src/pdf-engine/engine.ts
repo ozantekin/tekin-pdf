@@ -6,6 +6,9 @@ import { binarizeLocal, estimateTextSkew, rotateGray, type Gray } from "./ocr-pr
 import type { OcrPrepOptions, OcrPrepResult } from "./text-model";
 import type { FormInfo, ImageWatermarkOptions, HeaderFooterOptions, StampKind, StampCounts, StampLayer, CommentObj, ShapeKind, OcrPage, InkObj, NoteObj, CompressLevel, CompressResult, WatermarkOptions, PageNumberOptions, FormField, Align, ImageObj, Matrix6, MarkupObj, MarkupType, PageInfo, RGB, SearchHit, TextBlock, TextLine, TextStyle, Rect } from "./text-model";
 import { trLower } from "./turkish";
+import { diffWords } from "./diff";
+import { docx, xlsx } from "./office";
+import type { BlockMove, DocChange, LinkObj, OfficePage } from "./text-model";
 
 export type FontLoader = (fileName: string) => Promise<Uint8Array>;
 
@@ -22,7 +25,7 @@ export function trimHistory(stack: { length: number }[], budget: number, limit: 
 
 import { exifOrientation, orientationMatrix, unsupportedImageMessage } from "./image-meta";
 import { EngineError } from "./errors";
-import { COLUMN_GAP, detectLayout, mergeFragments, mergeParagraphs, mergeWrapped, splitCells, joinRows } from "./layout";
+import { COLUMN_GAP, detectLayout, mergeFragments, mergeParagraphs, mergeWrapped, splitCells, joinRows, softText } from "./layout";
 export { EngineError };
 
 /** Kaynak sözlüğünde henüz kullanılmayan bir ad (`ad_0` gibi alt adlar da boş olmalı). */
@@ -2428,6 +2431,16 @@ export class PdfEngine {
       let orig: OrigFont | null = null;
       if (style.originalFont) orig = this.findOriginalFont(pageIndex, style.originalFont, newText);
       this.removeText(pageIndex, block.lines.map(eraseBand));
+      return await this.rewrite(pageIndex, block, newText, style, orig, offset, box);
+    } catch (e) {
+      this.undo();
+      this.redoStack.pop();
+      throw e;
+    }
+  }
+
+  /** Eski satırları silinmiş bir kutunun yeni metnini yazar. */
+  private async rewrite(pageIndex: number, block: TextBlock, newText: string, style: TextStyle, orig: OrigFont | null, offset?: { dx: number; dy: number }, box?: { x: number; width: number }): Promise<EditResult> {
       const first = block.lines[0];
       // Yazı tamamen silindiyse yazılacak bir şey yok: sayfaya boş yazı tipi/akış eklenmez.
       if (!newText.trim()) return { overflow: false, bottom: block.bbox[1], fontFallback: false };
@@ -2454,11 +2467,6 @@ export class PdfEngine {
       res.fontFallback = !!style.originalFont && !orig;
       res.overflow = res.bottom > block.bbox[3] + 1;
       return res;
-    } catch (e) {
-      this.undo();
-      this.redoStack.pop();
-      throw e;
-    }
   }
 
   async addTextBox(pageIndex: number, x: number, baseline: number, width: number, text: string, style: TextStyle): Promise<EditResult> {
@@ -2470,6 +2478,270 @@ export class PdfEngine {
       this.redoStack.pop();
       throw e;
     }
+  }
+
+  /** Değişikliği tek geri al adımı yapar; hata olursa belge eski haline döner. */
+  private async mutate<T>(fn: () => T | Promise<T>): Promise<T> {
+    this.beforeMutation();
+    try {
+      return await fn();
+    } catch (e) {
+      this.undo();
+      this.redoStack.pop();
+      throw e;
+    }
+  }
+
+  private prepare(pageIndex: number, block: TextBlock, text: string, style?: TextStyle): { style: TextStyle; orig: OrigFont | null } {
+    const locked = lockedReason(block.lines);
+    if (locked) throw new EngineError("INVALID", locked);
+    let st = style;
+    if (!st) {
+      const { substituted: _s, ...own } = this.styleOfBlock(block);
+      st = own;
+    }
+    return { style: st, orig: st.originalFont ? this.findOriginalFont(pageIndex, st.originalFont, text) : null };
+  }
+
+  // ---------- hizalama, bölme, kutular arası akış ----------
+  async moveBlocks(pageIndex: number, moves: BlockMove[]): Promise<void> {
+    await this.mutate(async () => {
+      const items = moves.filter((m) => m.dx || m.dy).map((m) => {
+        const { text, soft } = softText(m.block);
+        const pre = this.prepare(pageIndex, m.block, text);
+        const box = soft ? { x: m.block.bbox[0], width: m.block.bbox[2] - m.block.bbox[0] + pre.style.size * 0.5 } : undefined;
+        return { ...m, ...pre, text, box };
+      });
+      // Önce hepsi silinir: taşınan bir yazı, henüz silinmemiş başka bir kutunun silgisine yakalanmasın.
+      this.removeText(pageIndex, items.flatMap((i) => i.block.lines.map(eraseBand)));
+      for (const i of items) await this.rewrite(pageIndex, i.block, i.text, i.style, i.orig, { dx: i.dx, dy: i.dy }, i.box);
+    });
+  }
+
+  /** Kutuyu ikiye böler: ilk parça yerinde kalır, ikinci parça bir satır boşlukla altına yazılır. */
+  async splitBlock(pageIndex: number, block: TextBlock, firstText: string, secondText: string, style: TextStyle, box?: { x: number; width: number }): Promise<EditResult> {
+    return this.mutate(async () => {
+      const pre = this.prepare(pageIndex, block, firstText + secondText, style);
+      this.removeText(pageIndex, block.lines.map(eraseBand));
+      const width = box ?? { x: block.bbox[0], width: block.bbox[2] - block.bbox[0] + style.size * 0.5 };
+      const top = await this.rewrite(pageIndex, block, firstText, pre.style, pre.orig, undefined, width);
+      const baseline = top.bottom - style.size * 0.3 + style.size * style.lineHeight * 2;
+      const rest = await this.writeText(pageIndex, width.x, baseline, width.width, secondText, pre.style, pre.orig);
+      return { ...rest, overflow: rest.bottom > block.bbox[3] + 1, fontFallback: !!style.originalFont && !pre.orig };
+    });
+  }
+
+  /** `from` kutusuna eski satır sayısı kadar yazı sığdırılır; taşan kısım `to` kutusunun başına akar (sayfalar farklı olabilir). */
+  async flowText(pageA: number, from: TextBlock, text: string, style: TextStyle, box: { x: number; width: number } | undefined, pageB: number, to: TextBlock): Promise<{ moved: string }> {
+    if (pageA === pageB && from.id === to.id) throw new EngineError("INVALID", "Yazı kendi kutusuna aktarılamaz.");
+    return this.mutate(async () => {
+      const a = this.prepare(pageA, from, text, style);
+      const width = box ?? { x: from.bbox[0], width: from.bbox[2] - from.bbox[0] + style.size * 0.5 };
+      const { font, enc } = await this.fontFor(a.style, a.orig);
+      const lines = this.wrap(font, text, style.size, width.width, enc);
+      const join = (l: { text: string; last: boolean }[]) => l.map((x, i) => x.text + (i === l.length - 1 ? "" : x.last ? "\n" : " ")).join("").trim();
+      const head = join(lines.slice(0, from.lines.length));
+      const rest = join(lines.slice(from.lines.length));
+      if (!rest) throw new EngineError("INVALID", "Bu kutuda taşan yazı yok.");
+      const target = softText(to).text;
+      const b = this.prepare(pageB, to, `${rest} ${target}`);
+      const bBox = { x: to.bbox[0], width: to.bbox[2] - to.bbox[0] + b.style.size * 0.5 };
+      if (pageA === pageB) this.removeText(pageA, [...from.lines, ...to.lines].map(eraseBand));
+      else {
+        this.removeText(pageA, from.lines.map(eraseBand));
+        this.removeText(pageB, to.lines.map(eraseBand));
+      }
+      await this.rewrite(pageA, from, head, a.style, a.orig, undefined, width);
+      await this.rewrite(pageB, to, `${rest} ${target}`, b.style, b.orig, undefined, bBox);
+      return { moved: rest };
+    });
+  }
+
+  // ---------- karartma, beyazla kapatma, kırpma ----------
+  /** Alanın altındaki yazı, resim pikselleri, çizim, not, bağlantı ve form alanı dosyadan SİLİNİR; üstüne siyah ya da beyaz kutu çizilir. */
+  async redact(pageIndex: number, rect: Rect, fill: "black" | "white"): Promise<void> {
+    await this.mutate(() => {
+      const page = this.page(pageIndex);
+      const touches = (r: number[]) => r[0] < rect[2] && r[2] > rect[0] && r[1] < rect[3] && r[3] > rect[1];
+      for (const w of page.getWidgets()) if (touches(w.getBounds())) page.deleteAnnotation(w);
+      for (const an of page.getAnnotations()) if (an.getType() !== "Redact" && touches(an.getBounds())) page.deleteAnnotation(an);
+      for (const l of page.getLinks()) if (touches(l.getBounds())) page.deleteLink(l);
+      const mark = page.createAnnotation("Redact");
+      mark.setRect(rect);
+      // Yalnızca bizim alanımız uygulanır: belgede bekleyen başka karartma işaretlerine dokunulmaz.
+      mark.applyRedaction(fill === "black" ? 1 : 0, mupdf.PDFPage.REDACT_IMAGE_PIXELS, mupdf.PDFPage.REDACT_LINE_ART_REMOVE_IF_COVERED, mupdf.PDFPage.REDACT_TEXT_REMOVE);
+      if (fill === "white") {
+        const inv = mupdf.Matrix.invert(page.getTransform() as mupdf.Matrix);
+        const [ax, ay] = mupdf.Matrix.concat([1, 0, 0, 1, rect[0], rect[1]], inv).slice(4);
+        const [bx, by] = mupdf.Matrix.concat([1, 0, 0, 1, rect[2], rect[3]], inv).slice(4);
+        this.isolate(page);
+        this.appendContent(page, this.d().addStream(`q 1 1 1 rg ${Math.min(ax, bx)} ${Math.min(ay, by)} ${Math.abs(bx - ax)} ${Math.abs(by - ay)} re f Q`, {}));
+      }
+      page.update();
+    });
+  }
+
+  /** Görünen alanı verilen dikdörtgene indirir. İçerik dosyadan silinmez, yalnızca gizlenir. */
+  async cropPages(indices: number[], rect: Rect): Promise<{ sizes: { width: number; height: number }[] }> {
+    return this.mutate(() => {
+      for (const i of indices) {
+        const page = this.page(i);
+        const [x0, y0, x1, y1] = page.getBounds();
+        const r: Rect = [Math.max(x0, rect[0]), Math.max(y0, rect[1]), Math.min(x1, rect[2]), Math.min(y1, rect[3])];
+        if (r[2] - r[0] < 20 || r[3] - r[1] < 20) throw new EngineError("INVALID", "Kırpılacak alan çok küçük.");
+        page.setPageBox("CropBox", r);
+      }
+      return this.afterPageOp();
+    });
+  }
+
+  // ---------- bağlantılar ----------
+  getLinks(pageIndex: number): LinkObj[] {
+    return this.page(pageIndex).getLinks().map((l, index) => {
+      const uri = l.getURI();
+      return { index, rect: l.getBounds() as Rect, uri, page: l.isExternal() ? null : this.d().resolveLink(l) };
+    });
+  }
+
+  /** `target`: web/e-posta adresi ya da 1'den başlayan sayfa numarası. */
+  async addLink(pageIndex: number, rect: Rect, target: string): Promise<void> {
+    const t = target.trim();
+    let uri: string;
+    if (/^\d+$/.test(t)) {
+      const n = Number(t);
+      if (n < 1 || n > this.pageCount()) throw new EngineError("INVALID", `Sayfa numarası 1 ile ${this.pageCount()} arasında olmalı.`);
+      uri = this.d().formatLinkURI({ type: "Fit", chapter: 0, page: n - 1, x: 0, y: 0, width: 0, height: 0, zoom: 0 });
+    } else if (/^(https?:\/\/|mailto:)\S+$/i.test(t)) uri = t;
+    else if (/^www\.\S+\.\S+$/i.test(t)) uri = `https://${t}`;
+    else if (/^\S+@\S+\.\S+$/.test(t)) uri = `mailto:${t}`;
+    else throw new EngineError("INVALID", "Web adresi (https://…), e-posta adresi ya da sayfa numarası yazın.");
+    await this.mutate(() => void this.page(pageIndex).createLink(rect, uri));
+  }
+
+  async deleteLink(pageIndex: number, index: number): Promise<void> {
+    await this.mutate(() => {
+      const page = this.page(pageIndex);
+      const link = page.getLinks()[index];
+      if (!link) throw new EngineError("INVALID", "Bağlantı bulunamadı.");
+      page.deleteLink(link);
+    });
+  }
+
+  // ---------- görüntülerken yazı seçme ----------
+  selectText(pageIndex: number, p: [number, number], q: [number, number]): { text: string; rects: Rect[] } {
+    this.assertCopy();
+    return this.withText(pageIndex, "", (st) => {
+      const rects = st.highlight(p, q, 2000).map((u): Rect => [Math.min(u[0], u[4]), Math.min(u[1], u[3]), Math.max(u[2], u[6]), Math.max(u[5], u[7])]);
+      return { text: rects.length ? st.copy(p, q) : "", rects };
+    });
+  }
+
+  // ---------- Word / Excel ----------
+  private officePages(): OfficePage[] {
+    this.assertCopy();
+    return Array.from({ length: this.pageCount() }, (_, i) => {
+      const blocks = this.getTextBlocks(i).sort((a, b) => a.lines[0].y - b.lines[0].y || a.bbox[0] - b.bbox[0]);
+      const paragraphs: OfficePage["paragraphs"] = [];
+      let prev: TextBlock | null = null;
+      for (const b of blocks) {
+        const text = softText(b).text;
+        const first = b.lines[0];
+        // Aynı satırdaki ayrı kutular (tablo hücreleri) sekmeyle tek paragrafa yazılır.
+        const sameRow = prev && prev.lines.length === 1 && b.lines.length === 1 && Math.abs(prev.lines[0].y - first.y) < first.size * 0.4;
+        if (sameRow) paragraphs[paragraphs.length - 1].text += `\t${text}`;
+        else for (const part of text.split("\n")) paragraphs.push({ text: part, size: first.size, bold: first.bold });
+        prev = b;
+      }
+      const lines = blocks.flatMap((b) => b.lines).filter((l) => l.text.trim()).sort((a, b) => a.y - b.y);
+      const starts: number[] = [];
+      for (const x of lines.map((l) => l.bbox[0]).sort((a, b) => a - b)) if (!starts.length || x - starts[starts.length - 1] > 14) starts.push(x);
+      const rows: string[][] = [];
+      let y = -1e9;
+      for (const l of lines) {
+        if (l.y - y > l.size * 0.5) { rows.push([]); y = l.y; }
+        const row = rows[rows.length - 1];
+        const col = starts.reduce((c, x, k) => (x <= l.bbox[0] + 1 ? k : c), 0);
+        while (row.length < col) row.push("");
+        row[col] = row[col] ? `${row[col]} ${l.text.trim()}` : l.text.trim();
+      }
+      return { paragraphs, rows };
+    });
+  }
+
+  exportDocx(): Uint8Array {
+    return docx(this.officePages());
+  }
+  exportXlsx(): Uint8Array {
+    return xlsx(this.officePages());
+  }
+
+  // ---------- karşılaştırma ----------
+  private other: mupdf.PDFDocument | null = null;
+
+  private static words(doc: mupdf.PDFDocument): { t: string; page: number; r: Rect }[] {
+    const out: { t: string; page: number; r: Rect }[] = [];
+    for (let p = 0; p < doc.countPages(); p++) {
+      let cur: { t: string; page: number; r: Rect } | null = null;
+      const end = () => { if (cur) out.push(cur); cur = null; };
+      doc.loadPage(p).toStructuredText("").walk({
+        onChar: (c, _o, _f, _s, q) => {
+          if (!c.trim()) return end();
+          const r: Rect = [Math.min(q[0], q[4]), Math.min(q[1], q[3]), Math.max(q[2], q[6]), Math.max(q[5], q[7])];
+          if (!cur) cur = { t: c, page: p, r };
+          else { cur.t += c; cur.r = [Math.min(cur.r[0], r[0]), Math.min(cur.r[1], r[1]), Math.max(cur.r[2], r[2]), Math.max(cur.r[3], r[3])]; }
+        },
+        endLine: end,
+      });
+    }
+    return out;
+  }
+
+  private static pixels(doc: mupdf.PDFDocument, i: number): Uint8ClampedArray {
+    const pix = doc.loadPage(i).toPixmap(mupdf.Matrix.scale(0.5, 0.5), mupdf.ColorSpace.DeviceRGB, false, true);
+    const out = pix.getPixels().slice();
+    pix.destroy();
+    return out;
+  }
+
+  /** Açık belge (A) ile verilen belgenin (B) yazı ve görünüm farkları. */
+  compareWith(data: Uint8Array): { changes: DocChange[]; pagesA: number; pagesB: number } {
+    let other: mupdf.PDFDocument;
+    try {
+      other = mupdf.Document.openDocument(data, "application/pdf") as mupdf.PDFDocument;
+      if (other.needsPassword()) throw new EngineError("PASSWORD", "Karşılaştırılacak PDF parola ile korunuyor.");
+      other.countPages();
+    } catch (e) {
+      if (e instanceof EngineError) throw e;
+      throw new EngineError("INVALID", "Karşılaştırılacak dosya geçerli bir PDF değil.");
+    }
+    this.other = other;
+    const a = PdfEngine.words(this.d()), b = PdfEngine.words(other);
+    const pagesA = this.pageCount(), pagesB = other.countPages();
+    const near = (list: typeof a, i: number) => list[Math.min(i, list.length - 1)]?.page ?? 0;
+    const changes: DocChange[] = diffWords(a.map((w) => w.t), b.map((w) => w.t)).map((c) => {
+      const left = a.slice(c.a0, c.a1), right = b.slice(c.b0, c.b1);
+      const pageA = left[0]?.page ?? near(a, c.a0), pageB = right[0]?.page ?? near(b, c.b0);
+      return { removed: left.map((w) => w.t).join(" "), added: right.map((w) => w.t).join(" "), pageA, pageB, rectsA: left.filter((w) => w.page === pageA).map((w) => w.r), rectsB: right.filter((w) => w.page === pageB).map((w) => w.r) };
+    });
+    // Yazısı aynı ama görünümü farklı sayfalar (resim, çizim, imza…).
+    for (let i = 0; i < Math.min(pagesA, pagesB); i++) {
+      if (changes.some((c) => c.pageA === i || c.pageB === i)) continue;
+      const x = PdfEngine.pixels(this.d(), i), y = PdfEngine.pixels(other, i);
+      if (x.length !== y.length || x.some((v, k) => Math.abs(v - y[k]) > 24)) changes.push({ removed: "", added: "", pageA: i, pageB: i, rectsA: [], rectsB: [], visual: true });
+    }
+    return { changes, pagesA, pagesB };
+  }
+
+  /** Karşılaştırılan iki belgenin birer sayfasını resim olarak verir. */
+  comparePage(pageA: number, pageB: number): { a: Uint8Array; b: Uint8Array; sizeA: [number, number]; sizeB: [number, number] } {
+    if (!this.other) throw new EngineError("INVALID", "Önce bir dosya seçin.");
+    const shot = (doc: mupdf.PDFDocument, i: number): [Uint8Array, [number, number]] => {
+      const page = doc.loadPage(Math.max(0, Math.min(i, doc.countPages() - 1)));
+      const [x0, y0, x1, y1] = page.getBounds();
+      return [page.toPixmap(mupdf.Matrix.scale(1.5, 1.5), mupdf.ColorSpace.DeviceRGB, false, true).asPNG().slice(), [x1 - x0, y1 - y0]];
+    };
+    const [a, sizeA] = shot(this.d(), pageA), [b, sizeB] = shot(this.other, pageB);
+    return { a, b, sizeA, sizeB };
   }
 
   /** Orijinal satırdan varsayılan stil çıkarır. */

@@ -66,7 +66,7 @@ export async function openData(f: OpenedFile, recovered: boolean, password?: str
     const info = await engine.open(f.data, password);
     const sizes = await engine.allPageSizes();
     backedUp = false;
-    set({ fileName: f.name, path: f.path ?? null, sizes, currentPage: 0, version: useStore.getState().version + 1, editing: null, hits: [], notice: null, mode: "view", scrollTo: { page: 0, n: Date.now() }, passwordPrompt: null, protectedDoc: await engine.isProtected(), repaired: info.repaired, readOnly: info.readOnly, canPrint: info.canPrint });
+    set({ fileName: f.name, path: f.path ?? null, sizes, currentPage: 0, version: useStore.getState().version + 1, editing: null, hits: [], notice: null, mode: "view", region: null, textSel: null, flow: null, compare: null, scrollTo: { page: 0, n: Date.now() }, passwordPrompt: null, protectedDoc: await engine.isProtected(), repaired: info.repaired, readOnly: info.readOnly, canPrint: info.canPrint });
     if (recovered) await engine.markDirty();
     requestAnimationFrame(() => {
       const el = document.getElementById("viewer");

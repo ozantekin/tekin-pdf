@@ -4,29 +4,29 @@
 
 **Okuma notu:** "Hangi rakiplerde" sütunu yalnızca web aramasında kaynağını gördüklerimi sayar; listede olmayan bir programda özellik **olabilir** (doğrulanmadı). Rakip programlar kurulup denenmedi. Okular ve Microsoft Edge'in düzenleme özellikleri doğrulanamadı.
 
-"Tekin PDF" sütunu uygulamada kontrol edildi. "1.4.0" = bu sürümde eklendi.
+"Tekin PDF" sütunu uygulamada kontrol edildi. "1.4.0" ve "1.5.0" = o sürümde eklendi.
 
 | Özellik | Rakipler (kaynağı görülen) | Tekin PDF | Fayda | Zorluk | Çevrimdışı+ücretsiz | Öncelik | Kaynak |
 |---|---|---|---|---|---|---|---|
 | Yazı kutusunu genişlet/daralt, yazı yeniden aksın | AC, FX, NI | **var (1.4.0)** | yüksek | orta | evet | 1 | [1] [3] [4] |
 | Paragrafın tek kutu olması | AC, FX, NI, XC | **var (1.4.0)** | yüksek | orta | evet | 1 | [1] [3] [4] [5] |
 | Kutuları birleştirme | FX | **var (1.4.0)**: Shift + tık, "Alttaki satırı da ekle" | yüksek | orta | evet | 1 | [2] |
-| Kutuyu bölme | FX | yok | düşük | orta | evet | 3 | [2] |
-| Sayfalar arası bağlı yazı akışı | AC (otomatik düzen), FX (bağlama) | yok | düşük | büyük | evet | 3 | [1] [2] |
+| Kutuyu bölme | FX | **var (1.5.0)**: imlecin olduğu yerden | düşük | orta | evet | 3 | [2] |
+| Sayfalar arası bağlı yazı akışı | AC (otomatik düzen), FX (bağlama) | kısmen (1.5.0): taşan yazı başka kutuya/sayfaya **bir kez** aktarılır; kalıcı bağ yok | düşük | büyük | evet | 3 | [1] [2] |
 | Yazı kutusunu fareyle taşıma | AC | **var (1.4.0)** | yüksek | küçük | evet | 1 | [1] |
-| Nesneleri hizalama/dağıtma | XC, UP | yok (yazıda sol/orta/sağ/iki yana var) | düşük | orta | evet | 3 | [16] [11] |
+| Nesneleri hizalama/dağıtma | XC, UP | **var (1.5.0)**: yazı kutuları (resimler hariç) | düşük | orta | evet | 3 | [16] [11] |
 | Bul ve tümünü değiştir | SJ | **var (1.4.0)** | yüksek | orta | evet | 1 | [7] |
 | Yazıyı panoya kopyalama | ÖN | **var (1.4.0)**: sayfanın tüm yazısı | yüksek | küçük | evet | 1 | [13] |
-| Görüntülerken fareyle yazı seçip kopyalama | ÖN | yok | orta | orta | evet | 2 | [13] |
+| Görüntülerken fareyle yazı seçip kopyalama | ÖN | **var (1.5.0)** | orta | orta | evet | 2 | [13] |
 | Resimlerden PDF | P24 (çevrimiçi araç) | **var (1.4.0)** | yüksek | küçük | evet | 1 | [9] |
 | Sayfayı resim olarak kaydetme | PG (JPG'ye dönüştürme), P24 | **var (1.4.0)**, PNG | orta | küçük | evet | 2 | [6] [9] |
 | Sayfaları döndür/sil/sırala/ayır/birleştir | SJ, IL, SP, P24, ST | var | yüksek | — | evet | — | [8] [9] [10] |
-| Sayfa kırpma | SJ, IL, SP, UP | yok | orta | orta | evet | 2 | [7] [10] [12] |
-| Kalıcı karartma (redaksiyon) | IL, SP | yok | orta | orta | evet | 2 | [10] |
-| Üstünü beyazla kapatma | SJ | kısmen (dikdörtgen + beyaz dolgu; altındaki yazı silinmez) | orta | küçük | evet | 3 | [7] |
-| Bağlantı ekleme/düzenleme | SJ | yok | düşük | orta | evet | 3 | [7] |
-| PDF → Word/Excel | PG, IL, SP | yok | orta | büyük | kısmen (kalite sınırlı olur) | 3 | [6] [10] |
-| İki PDF'i karşılaştırma | IL | yok | düşük | büyük | evet | 3 | [10] |
+| Sayfa kırpma | SJ, IL, SP, UP | **var (1.5.0)**: gizler, silmez | orta | orta | evet | 2 | [7] [10] [12] |
+| Kalıcı karartma (redaksiyon) | IL, SP | **var (1.5.0)** | orta | orta | evet | 2 | [10] |
+| Üstünü beyazla kapatma | SJ | **var (1.5.0)**: altındaki içerik silinir | orta | küçük | evet | 3 | [7] |
+| Bağlantı ekleme/düzenleme | SJ | **var (1.5.0)**: ekle, sil; uygulama içinde tıklayınca açılmaz | düşük | orta | evet | 3 | [7] |
+| PDF → Word/Excel | PG, IL, SP | **var (1.5.0)**, temel: yazı ve tablo düzeni; resim, çizgi ve sayfa görünümü aktarılmaz | orta | büyük | kısmen (kalite sınırlı olur) | 3 | [6] [10] |
+| İki PDF'i karşılaştırma | IL | **var (1.5.0)**: yazı farkları; resim farkı yalnızca sayfa düzeyinde | düşük | büyük | evet | 3 | [10] |
 | OCR (taranmış sayfa) | PG, AC | var | yüksek | — | evet | — | [6] [15] |
 | İmza | SJ, PG | var (görsel imza) | yüksek | — | evet | — | [6] [7] |
 | Form doldurma, not, çizim, vurgulama | SJ, ÖN (işaretleme) | var | yüksek | — | evet | — | [7] [13] |
@@ -51,7 +51,7 @@ Bu başlıkların çoğu eski; güncel sürümlerde sürüp sürmediği doğrula
 7. **Resimlerden PDF** — telefonla çekilen belgeler tek dosya olur.
 8. **Sayfayı resim olarak kaydetme** — mesajla göndermesi kolay.
 
-Sırada (istenirse): sayfa kırpma, kalıcı karartma, görüntülerken fareyle yazı seçme.
+**1.5.0:** tablodaki kalan maddelerin hepsi eklendi. Tek "kısmen" kalan, sayfalar arasında kalıcı bağlı yazı akışı.
 
 ## Müşteriye sorulacak sorular
 1. Yazıya tıklayınca yalnızca bir satır mı açılıyordu, yoksa hiç açılmıyor muydu? Ekran görüntüsü atabilir misiniz?

@@ -210,3 +210,8 @@ export interface OcrPrepResult {
   height: number;
   deskewDeg: number; // uygulanan döndürme (saat yönü +); 0 = uygulanmadı
 }
+
+export interface OfficePage { paragraphs: { text: string; size: number; bold: boolean }[]; rows: string[][] }
+export interface LinkObj { index: number; rect: Rect; uri: string; page: number | null }
+export interface BlockMove { block: TextBlock; dx: number; dy: number }
+export interface DocChange { removed: string; added: string; pageA: number; pageB: number; rectsA: Rect[]; rectsB: Rect[]; visual?: boolean }
